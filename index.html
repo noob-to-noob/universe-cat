@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The universe, starting with a cat</title>
+<meta name="description" content="Infinite zoom from a cat on a roof to the edge of the observable universe and back into its eye.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#0b2a33;--bar:#081318;--cream:#fff3df;--hot:#ff6a3d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#07090d}
+body{font:16px/1.5 "Golos Text",system-ui,sans-serif;color:var(--cream);display:flex;flex-direction:column}
+#stage{flex:1;position:relative;overflow:hidden;background:#69c5cd}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.cap{position:absolute;left:max(4vw,16px);top:max(3vh,16px);width:min(330px,calc(100% - 32px));pointer-events:none;color:var(--ink)}
+.cap.card{background:#fff3dff2;border-radius:16px;padding:14px 16px}
+.cap.deep{background:#05070bd9;border-radius:16px;padding:14px 16px}
+.cap.night{color:var(--cream)}
+.cap h1{font:400 clamp(30px,4.6vw,50px)/1.05 "Dela Gothic One","Arial Black",sans-serif;margin:0 0 8px;overflow-wrap:break-word}
+.cap p{margin:0}
+.cap output{display:block;margin-top:10px;font-weight:600}
+@media(max-width:600px){.cap p{font-size:15px;line-height:1.4}}
+</style></head><body>
+<main id="stage">
+<canvas id="c" aria-label="A cat on a roof. Zoom out all the way to the edge of the universe"></canvas>
+<div class="cap" id="cap"><h1 id="ttl">Barsik</h1><p id="txt">Center of the universe. He always knew.</p><output id="view">74 cm in view</output></div>
+</main>
+<style>
+.bar{background:var(--bar);padding:10px max(4vw,16px) max(12px,env(safe-area-inset-bottom,0px));position:relative}
+.stops{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-bottom:4px}
+.stops::-webkit-scrollbar{display:none}
+.stops button{flex:none;background:none;border:0;color:#a9bfc2;font:inherit;font-size:14px;min-height:44px;padding:0 10px;cursor:pointer;border-radius:8px}
+.stops button[aria-current=true]{color:var(--bar);background:var(--cream);font-weight:600}
+.row{display:flex;gap:10px;align-items:center}
+.row>button,.pop button.ok{font:600 16px "Golos Text",sans-serif;min-height:44px;border:0;border-radius:10px;padding:0 16px;cursor:pointer;background:#1d343b;color:var(--cream);flex:none}
+#fly{background:var(--hot);color:#1c0a03;min-width:122px}
+input[type=range]{flex:1;accent-color:var(--hot);height:44px;margin:0;cursor:pointer}
+:focus-visible{outline:3px solid #7fe3e0;outline-offset:2px}
+.pop{position:absolute;right:max(4vw,16px);bottom:calc(100% + 10px);width:min(330px,calc(100vw - 32px));background:var(--cream);color:#0b2a33;border-radius:16px;padding:18px;color-scheme:light}
+.pop[hidden]{display:none}
+.pop label,.pop legend{font-weight:600;padding:0;display:block;margin-bottom:6px}
+.pop input[type=text]{width:100%;font:16px "Golos Text",sans-serif;min-height:44px;padding:0 12px;border:2px solid #0b2a33;border-radius:10px;background:#fff;color:#0b2a33}
+.pop fieldset{border:0;padding:0;margin:14px 0 0}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid #0b2a3355;cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{border:4px solid #0b2a33}
+.pop .ok{margin-top:16px;width:100%;background:#0b2a33;color:var(--cream)}
+.pop small{display:block;margin-top:12px;font-size:13px;line-height:1.4}
+@media(max-width:600px){.row>button{padding:0 12px}#fly{min-width:112px}}
+</style>
+<footer class="bar">
+<div class="pop" id="pop" hidden>
+<label for="nm">Name your cat</label><input type="text" id="nm" maxlength="18" autocomplete="off">
+<fieldset><legend>Coat</legend><div class="sw" id="coats"></div></fieldset>
+<fieldset><legend>Eyes</legend><div class="sw" id="eyes"></div></fieldset>
+<button class="ok" id="ok">Done</button>
+<small>Distances are real. Planets, stars and galaxies are drawn bigger than life.</small>
+</div>
+<div class="stops" id="stops"></div>
+<div class="row"><button id="fly">Take off</button><input type="range" id="zoom" min="0" max="1000" step="1" aria-label="Zoom"><button id="cfg" aria-expanded="false">My cat</button></div>
+</footer>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),c=cv.getContext('2d'),TAU=Math.PI*2;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LAND=new Path2D('M-159,635L-151,639L-144,642L-148,645L-150,650L-156,650L-157,650L-162,650L-159,645L-156,642L-161,637L-166,634ZM-43,810L-37,810L-34,814L-33,818L-33,818L-32,821L-35,825L-41,822L-43,819L-44,815ZM-164,588L-155,590L-146,595L-140,600L-133,605L-132,610L-131,615L-131,621L-132,626L-136,629L-143,629L-149,625L-149,619L-153,615L-158,610L-163,605L-166,601L-171,596L-170,594L-170,589ZM-223,792L-225,788L-231,785L-224,786L-218,787L-215,791L-217,796L-222,796ZM-209,804L-210,798L-208,800L-205,804L-204,809L-209,808ZM-298,722L-298,718L-301,714L-292,712L-293,715L-290,719L-289,724L-286,729L-288,732L-293,734L-297,732L-297,727ZM-316,598L-308,600L-302,604L-297,607L-296,612L-294,618L-296,623L-302,618L-301,624L-299,629L-305,630L-312,628L-317,621L-318,618L-317,614L-325,609L-330,607L-343,602L-350,596L-351,591L-345,591L-339,593L-331,594L-323,596ZM11,757L11,757L11,764L7,761L7,761L7,762L6,763L6,764L6,765L5,765L5,765L2,760L0,765L0,765L-6,767L-7,765L-8,763L-10,759L-14,756L-16,752L-21,748L-26,751L-31,747L-32,743L-37,745L-43,746L-47,750L-42,753L-39,757L-40,762L-37,765L-39,770L-43,774L-46,777L-48,781L-45,785L-45,789L-43,793L-49,791L-56,791L-57,787L-64,788L-70,790L-75,793L-77,797L-76,801L-74,805L-68,807L-63,810L-58,812L-57,816L-55,820L-54,824L-57,834L-59,833L-61,830L-67,829L-74,829L-74,824L-81,824L-87,824L-93,825L-100,827L-106,825L-108,828L-110,832L-114,834L-120,834L-120,830L-127,829L-134,829L-140,827L-146,825L-153,824L-159,824L-166,823L-168,821L-170,819L-177,816L-179,812L-184,809L-190,807L-194,803L-197,799L-202,796L-206,792L-210,788L-215,784L-221,783L-227,780L-227,776L-233,773L-241,771L-238,768L-233,766L-230,763L-237,761L-234,756L-235,752L-233,748L-236,744L-241,740L-243,736L-243,732L-242,727L-249,726L-254,728L-259,730L-258,734L-263,736L-268,737L-280,739L-279,736L-280,731L-283,727L-282,723L-279,719L-274,718L-274,713L-278,709L-283,704L-286,699L-283,696L-285,691L-298,686L-291,684L-288,680L-291,676L-284,674L-284,669L-282,665L-278,662L-284,658L-290,655L-283,653L-284,648L-280,645L-274,644L-275,639L-278,634L-281,629L-282,624L-283,619L-283,613L-286,608L-290,604L-296,600L-303,598L-310,596L-317,595L-323,593L-329,592L-336,589L-342,586L-347,581L-353,577L-359,573L-366,570L-372,568L-378,562L-381,557L-386,551L-389,545L-392,539L-397,533L-400,528L-402,522L-401,517L-404,511L-405,505L-404,500L-405,494L-408,488L-407,483L-401,482L-398,488L-397,496L-395,500L-400,502L-401,507L-399,513L-398,519L-395,524L-389,528L-383,531L-377,532L-375,537L-376,542L-373,548L-369,553L-364,560L-358,563L-351,565L-345,565L-340,564L-334,563L-327,565L-321,567L-314,569L-308,570L-302,572L-287,579L-281,581L-275,584L-268,586L-260,591L-255,596L-250,600L-250,605L-245,609L-241,613L-237,620L-236,625L-234,630L-232,636L-226,640L-226,645L-228,650L-228,655L-229,659L-222,660L-218,657L-213,655L-207,655L-202,659L-204,663L-201,668L-194,669L-187,671L-181,669L-175,670L-168,668L-164,665L-158,662L-152,661L-146,659L-142,655L-135,653L-129,652L-122,651L-114,652L-107,654L-112,650L-115,646L-117,641L-119,636L-120,631L-117,627L-111,625L-105,624L-110,619L-111,614L-107,610L-106,605L-105,601L-102,596L-99,592L-98,587L-103,583L-108,580L-111,575L-116,578L-119,583L-124,586L-129,582L-137,574L-139,570L-137,565L-135,559L-135,554L-134,548L-135,542L-132,537L-129,533L-127,531L-122,528L-118,524L-115,519L-112,514L-110,510L-107,503L-105,497L-103,492L-104,486L-111,484L-112,478L-111,472L-107,468L-103,463L-100,457L-98,450L-98,442L-95,437L-89,437L-85,441L-78,441L-80,435L-78,428L-72,429L-69,434L-63,434L-56,431L-49,428L-43,428L-40,434L-34,429L-29,426L-23,423L-16,421L-11,417L-4,414L1,411L4,405L9,409L15,407L19,415L22,421L29,418L32,412L38,408L46,409L47,416L53,410L60,409L67,409L73,411L79,414L85,416L86,421L89,427L96,425L102,426L109,427L115,429L121,428L128,428L134,425L141,424L147,425L153,422L160,415L166,411L170,416L170,422L173,427L179,428L180,435L181,440L189,439L194,434L201,434L209,432L215,432L223,433L230,432L236,431L242,431L246,435L254,433L260,432L265,435L272,435L276,431L284,430L290,431L297,432L302,435L306,439L309,444L309,450L304,456L304,463L303,469L307,475L306,481L305,487L308,491L314,492L322,491L323,497L325,502L326,507L328,512L331,516L319,530L315,532L308,536L302,535L294,536L289,540L292,544L286,547L279,549L272,551L270,557L271,562L276,564L284,563L290,560L296,560L302,559L308,557L316,555L319,557L323,561L326,564L331,567L338,566L344,564L351,564L357,566L362,569L368,568L372,570L375,572L376,577L378,581L382,585L382,590L387,592L398,590L394,594L387,599L385,605L385,610L387,614L387,619L387,624L388,626L388,631L384,635L387,639L387,644L389,648L386,654L391,656L397,657L401,659L412,663L409,667L404,671L398,676L387,684L385,689L384,693L385,698L385,703L388,707L391,709L390,715L392,718L387,722L381,725L375,729L373,734L368,737L361,743L356,749L355,753L357,757L360,760L358,764L353,768L348,772L348,776L344,780L340,784L335,788L334,792L332,797L329,801L324,806L322,810L319,813L324,815L329,816L323,818L316,818L310,818L304,819L298,822L293,826L288,831L284,835L278,839L273,843L266,847L260,850L253,851L250,849L244,850L236,852L228,854L219,857L211,860L204,862L198,864L198,868L190,868L184,868L177,869L170,871L163,873L157,871L149,872L143,871L136,872L130,874L124,875L118,877L111,879L104,879L97,879L91,878L85,877L84,874L85,870L85,866L85,863L86,859L91,857L92,853L96,850L96,846L96,842L97,839L96,835L95,832L92,828L89,825L85,822L81,819L78,816L71,817L67,813L71,810L75,807L80,805L78,799L75,794L74,791L72,787L66,785L62,781L57,778L52,776L47,774L42,771L36,769L33,764L26,763L26,762L23,759L19,763L15,760ZM-569,449L-557,446L-550,439L-544,447L-546,454L-553,454L-548,460L-546,469L-550,475L-556,478L-560,484L-571,488L-580,490L-598,491L-593,486L-582,482L-574,476L-579,468L-588,459L-591,448L-588,444L-581,446ZM-572,354L-562,353L-559,359L-562,372L-568,372L-566,383L-574,381L-576,366L-569,363ZM578,321L569,310L575,304L581,300L583,298L583,306L586,315L584,317ZM503,861L490,868L486,871L480,875L473,879L464,883L465,881L460,883L465,880L466,877L469,876L475,872L488,867L494,864L506,858L510,857ZM176,984L179,984L173,985L183,983L192,981L193,981L196,979L204,977L208,976L219,973L228,971L240,968L244,968L241,969L230,973L223,975L216,976L207,978L205,979L205,979ZM664,-348L662,-330L664,-321L661,-315L658,-313L656,-324L652,-321L652,-309L650,-304L646,-303L642,-291L633,-277L621,-261L606,-238L595,-220L584,-206L573,-208L560,-208L554,-216L546,-227L545,-237L548,-251L546,-265L548,-277L553,-286L560,-286L561,-291L570,-298L574,-307L572,-316L572,-327L574,-341L580,-346L584,-354L591,-351L599,-350L604,-350L610,-347L619,-350L631,-353L636,-357L636,-364L641,-359L650,-365L652,-373L657,-376L660,-367L662,-359ZM480,878L482,876L494,869L501,865L503,864L506,861L518,854L526,850L528,849L532,846L535,843L546,836L553,831L559,827L570,819L581,812L589,807L595,803L602,797L612,789L613,789L621,783L620,783L627,777L626,778L629,777L629,777L635,772L637,770L640,767L638,769L648,760L652,757L663,748L670,741L670,741L686,727L692,720L704,709L718,693L725,684L731,676L739,667L742,660L746,654L743,656L742,655L747,647L750,642L757,633L760,627L764,620L762,618L764,615L764,613L764,610L768,603L771,597L782,581L787,575L792,570L791,574L792,574L795,571L801,566L807,560L818,547L823,540L828,536L835,526L837,523L843,515L849,506L858,493L862,487L856,496L865,484L860,492L856,499L860,494L868,481L871,477L874,472L877,467L878,467L881,464L885,457L887,454L882,463L885,461L883,466L883,468L881,473L879,477L876,481L874,486L871,492L871,491L870,492L870,492L853,522L834,552L814,581L794,609L772,636L749,662L726,688L701,713L676,737L650,760L623,782L595,804L567,824L538,843L508,862ZM957,-269L953,-277L949,-292L945,-311L943,-324L948,-309L952,-296L957,-278L958,-268ZM-912,-388L-918,-377L-919,-376L-916,-382L-915,-387L-911,-395L-910,-397ZM376,-923L369,-925L371,-924L372,-923L361,-927L354,-929L349,-932L355,-930L356,-929L357,-930L366,-926ZM233,-965L242,-962L252,-960L262,-957L263,-957L270,-956L269,-955L250,-959L249,-960L232,-964ZM116,-989L113,-988L115,-987L113,-986L102,-988L95,-989L75,-991L76,-992L92,-991L106,-990ZM29,-998L37,-997L36,-996L30,-996L25,-996L19,-996L18,-998L15,-998L23,-998ZM33,-999L29,-999L23,-999L20,-999L22,-999L31,-999ZM922,-387L923,-384L930,-368L933,-358L935,-352L940,-333L937,-339L937,-336L940,-328L936,-336L935,-332L934,-334L926,-355L919,-376L914,-392L910,-401L903,-418L897,-434L894,-442L882,-467L870,-491L861,-507L855,-518L848,-529L842,-539L836,-548L819,-572L821,-571L816,-577L802,-597L795,-606L788,-615L777,-629L763,-646L749,-661L737,-673L718,-692L706,-704L694,-715L682,-727L677,-733L670,-738L662,-743L647,-755L632,-769L620,-778L607,-789L591,-803L586,-806L577,-813L575,-813L568,-818L573,-813L573,-813L581,-806L590,-798L597,-792L601,-789L611,-781L614,-778L615,-776L618,-773L623,-769L626,-765L629,-762L624,-768L624,-770L627,-768L632,-764L635,-759L636,-757L640,-752L642,-751L644,-749L652,-744L661,-737L668,-732L671,-731L676,-729L679,-728L680,-728L681,-727L683,-725L683,-724L689,-717L697,-708L705,-700L713,-693L720,-686L727,-677L732,-672L736,-668L737,-666L736,-664L736,-663L734,-665L733,-662L728,-667L727,-667L728,-664L732,-657L732,-657L727,-661L722,-663L723,-660L721,-660L715,-665L711,-667L713,-663L709,-665L702,-671L696,-673L690,-677L683,-681L682,-678L683,-675L673,-680L654,-689L645,-689L640,-692L636,-695L629,-696L622,-699L611,-705L608,-707L605,-706L602,-707L600,-706L594,-710L590,-711L580,-716L575,-724L574,-729L571,-733L567,-741L562,-747L564,-746L562,-751L563,-751L561,-755L558,-760L553,-765L551,-769L543,-775L533,-786L526,-794L515,-804L508,-808L496,-820L492,-826L490,-830L478,-841L471,-846L462,-851L456,-856L456,-858L450,-862L445,-865L437,-872L426,-880L416,-887L409,-889L409,-891L409,-893L409,-894L408,-895L405,-895L405,-892L404,-890L401,-890L395,-894L387,-899L372,-909L371,-909L381,-902L393,-894L409,-881L416,-876L423,-871L439,-859L437,-858L439,-854L459,-841L462,-839L469,-830L467,-829L472,-821L481,-809L487,-805L496,-799L507,-785L513,-775L522,-768L544,-750L553,-741L562,-732L567,-726L575,-720L578,-715L579,-711L572,-713L578,-707L583,-703L586,-698L593,-690L600,-686L612,-682L627,-674L638,-671L644,-667L648,-666L655,-662L659,-659L665,-657L671,-654L676,-653L681,-650L682,-647L682,-642L683,-636L681,-635L680,-626L676,-618L670,-609L661,-600L651,-595L636,-588L623,-587L603,-587L590,-584L574,-578L571,-573L567,-572L557,-572L553,-568L548,-570L546,-562L541,-559L537,-552L531,-550L523,-537L524,-529L533,-520L533,-516L528,-510L528,-506L527,-500L531,-489L536,-472L540,-467L542,-460L539,-446L539,-433L536,-410L538,-402L532,-394L525,-386L514,-381L500,-382L483,-381L463,-372L457,-372L445,-365L439,-364L435,-353L440,-339L441,-329L440,-324L443,-324L439,-309L436,-303L438,-299L435,-293L428,-290L415,-289L396,-287L389,-283L389,-276L392,-274L389,-266L383,-255L379,-242L373,-236L362,-231L359,-230L351,-224L346,-217L335,-207L316,-195L304,-188L292,-183L277,-180L270,-181L267,-177L259,-182L252,-180L237,-187L229,-186L223,-188L208,-184L195,-184L186,-179L179,-180L174,-187L169,-188L164,-196L163,-194L162,-199L163,-209L160,-221L165,-223L166,-236L158,-253L152,-268L152,-268L143,-291L132,-305L127,-318L125,-334L122,-346L118,-371L119,-391L117,-400L111,-407L103,-421L96,-440L92,-450L79,-466L79,-478L78,-488L80,-501L86,-514L87,-520L93,-533L97,-539L107,-548L113,-554L115,-564L114,-573L109,-578L105,-587L101,-596L102,-599L107,-604L102,-617L99,-627L91,-636L92,-638L90,-643L85,-653L71,-668L53,-681L42,-692L31,-705L32,-709L36,-713L40,-722L43,-731L40,-733L46,-746L49,-755L42,-762L34,-765L30,-770L26,-771L26,-774L8,-771L1,-771L-5,-769L-19,-769L-28,-776L-34,-783L-46,-790L-59,-789L-75,-789L-89,-787L-103,-783L-130,-775L-140,-770L-155,-765L-171,-767L-178,-765L-190,-766L-201,-764L-221,-759L-233,-754L-250,-747L-253,-747L-258,-746L-275,-748L-290,-753L-303,-755L-314,-760L-318,-759L-330,-761L-338,-764L-341,-767L-342,-774L-348,-778L-354,-781L-358,-781L-362,-782L-363,-785L-365,-787L-370,-787L-378,-789L-384,-787L-387,-789L-387,-790L-392,-791L-392,-792L-394,-799L-391,-803L-396,-808L-403,-809L-396,-813L-387,-821L-382,-827L-383,-831L-377,-836L-374,-845L-373,-852L-374,-855L-371,-859L-374,-862L-381,-862L-379,-865L-377,-869L-371,-873L-364,-878L-364,-880L-357,-886L-348,-892L-342,-895L-337,-899L-335,-903L-328,-908L-317,-913L-305,-921L-296,-925L-283,-929L-269,-935L-261,-938L-247,-944L-248,-949L-240,-953L-237,-956L-226,-960L-210,-964L-199,-968L-187,-972L-182,-975L-171,-976L-164,-977L-151,-979L-136,-980L-130,-981L-116,-984L-101,-985L-91,-987L-77,-989L-54,-991L-31,-992L-24,-992L-10,-993L5,-993L10,-992L20,-992L35,-993L45,-992L44,-991L56,-991L57,-991L51,-990L51,-989L56,-988L55,-986L45,-985L48,-983L56,-983L60,-981L66,-980L83,-978L89,-978L101,-976L121,-973L129,-969L143,-966L164,-962L181,-958L188,-958L194,-958L189,-962L192,-963L201,-963L211,-962L231,-957L237,-955L242,-953L247,-952L261,-948L266,-946L284,-941L299,-937L313,-932L320,-929L330,-927L335,-927L346,-924L356,-920L362,-916L364,-917L376,-912L386,-908L392,-907L394,-907L393,-908L395,-908L394,-911L395,-911L395,-911L396,-912L399,-912L399,-913L394,-916L395,-916L388,-919L391,-919L384,-921L372,-926L367,-927L348,-934L335,-939L321,-944L320,-943L312,-946L297,-951L283,-955L271,-959L260,-963L263,-963L254,-966L264,-964L283,-959L285,-959L308,-951L312,-950L312,-950L345,-939L377,-926L410,-912L441,-897L472,-881L503,-864L533,-846L562,-827L590,-807L618,-786L645,-764L671,-741L697,-717L721,-692L745,-667L768,-640L790,-613L811,-585L831,-557L850,-527L868,-497L884,-467L900,-436L915,-404ZM266,-964L266,-964L269,-963L281,-960L280,-960L266,-964L262,-965L253,-967L248,-968L247,-969L239,-971L232,-972L218,-975L229,-973L223,-974L216,-975L207,-977L206,-978L210,-976L218,-974L214,-975L223,-972L230,-970L232,-969L219,-972L224,-970L216,-972L224,-968L215,-970L203,-973L196,-976L191,-978L185,-980L177,-982L175,-983L173,-983L172,-983L164,-985L162,-986L161,-986L162,-986L160,-987L157,-987L152,-988L146,-989L134,-991L126,-992L114,-994L111,-994L111,-994L146,-989L180,-984L215,-977L248,-969ZM76,-997L82,-997L90,-996L105,-994L115,-993L119,-992L116,-993L128,-991L138,-989L150,-987L152,-987L150,-987L142,-988L130,-990L126,-990L136,-988L136,-987L130,-988L125,-987L119,-988L119,-988L121,-989L123,-989L117,-991L112,-992L106,-992L102,-993L93,-994L87,-995L77,-996L66,-997L54,-998L45,-999L40,-999L38,-999L38,-999L73,-997ZM14,-1000L11,-1000L6,-1000L-6,-1000L-31,-999L-50,-999L-52,-998L-51,-998L-64,-997L-81,-995L-83,-995L-92,-994L-98,-992L-94,-992L-102,-990L-106,-989L-117,-987L-128,-984L-145,-982L-158,-981L-167,-978L-174,-977L-180,-976L-184,-976L-187,-976L-199,-975L-205,-973L-212,-972L-219,-970L-215,-972L-214,-974L-220,-973L-222,-973L-219,-974L-213,-976L-210,-977L-206,-978L-205,-978L-206,-978L-206,-978L-203,-979L-205,-979L-205,-979L-170,-985L-144,-990L-143,-990L-133,-991L-112,-994L-109,-994L-109,-994L-75,-997L-40,-999L-5,-1000ZM-963,-269L-964,-265L-967,-253L-968,-249L-967,-255L-964,-266L-964,-266L-962,-274L-956,-294L-955,-297L-952,-305L-953,-302L-951,-310L-950,-311L-950,-308L-946,-319L-941,-332L-939,-334L-936,-342L-932,-352L-931,-355L-924,-370L-917,-384L-923,-371L-922,-369L-917,-378L-914,-381L-915,-374L-911,-380L-909,-382L-905,-385L-902,-385L-903,-379L-900,-383L-897,-384L-895,-384L-886,-395L-885,-399L-878,-408L-870,-417L-867,-420L-861,-425L-853,-426L-852,-424L-849,-428L-847,-424L-843,-409L-838,-413L-838,-405L-845,-387L-842,-387L-825,-403L-825,-391L-817,-407L-804,-416L-787,-425L-781,-422L-783,-414L-770,-429L-748,-441L-730,-455L-712,-458L-695,-455L-685,-458L-674,-465L-669,-464L-663,-450L-660,-444L-663,-418L-668,-405L-682,-374L-687,-354L-694,-335L-697,-333L-698,-320L-691,-295L-689,-270L-688,-260L-690,-252L-686,-231L-692,-204L-689,-187L-695,-174L-695,-164L-706,-154L-720,-134L-724,-122L-734,-107L-740,-85L-741,-63L-738,-52L-733,-45L-728,-30L-726,-21L-728,-7L-725,28L-725,47L-727,60L-723,77L-723,90L-720,103L-723,121L-730,125L-733,131L-742,134L-746,141L-755,139L-751,147L-735,146L-730,156L-722,156L-717,163L-711,188L-714,208L-722,229L-729,238L-722,243L-715,254L-709,259L-708,268L-711,279L-719,283L-718,290L-706,300L-700,298L-701,289L-694,293L-694,304L-691,318L-680,331L-674,339L-678,347L-674,360L-666,370L-654,370L-648,364L-638,377L-635,392L-622,410L-620,421L-615,429L-600,437L-590,437L-592,440L-595,447L-593,453L-590,463L-577,473L-578,476L-585,481L-596,483L-606,488L-615,484L-623,477L-632,475L-655,461L-667,448L-675,432L-681,442L-690,425L-710,406L-703,399L-727,373L-731,377L-717,392L-720,397L-736,379L-757,357L-763,345L-774,337L-786,326L-786,321L-801,297L-814,272L-827,251L-841,236L-847,223L-858,210L-866,189L-880,164L-894,135L-908,104L-918,84L-926,69L-933,74L-935,70L-946,81L-956,89L-960,91L-965,86L-966,80L-972,75L-980,65L-987,52L-989,52L-991,47L-993,48L-994,52L-994,43L-996,37L-997,25L-997,7L-997,-8L-998,-11L-998,0L-999,2L-999,-4L-999,-13L-999,-19L-999,-29L-999,-42L-999,-46L-998,-55L-997,-69L-997,-71L-997,-76L-996,-82L-996,-89L-995,-96L-994,-109L-993,-120L-993,-118L-992,-128L-991,-133L-991,-133L-986,-168L-979,-202L-972,-236Z');
+
+/* ---------- zoom: z = log10(meters in view), the world loops with period P ---------- */
+const PUP=.14,FILL=.94;                              // pupil radius in decimeters, share of it taken by the universe
+const UNI=8.8e26,P=Math.log10(UNI/(PUP*2*.1*FILL));   // the universe fits inside the pupil
+const Z0=Math.log10(.031),Z1=Z0+P,HOME=Math.log10(.74);
+const AU=1.496e11,LY=9.461e15,RE=6.371e6;
+
+const COATS={
+ ginger:{fur:'#f08a3c',sh:'#cf6424',st:'#b94e18',be:'#fff0dc',no:'#e0705f',t:'Ginger'},
+ gray:{fur:'#8d9a9f',sh:'#6b7980',st:'#465258',be:'#eef1ee',no:'#c97c78',t:'Gray tabby'},
+ black:{fur:'#2b2d33',sh:'#1a1b20',st:'',be:'#33363d',no:'#5d4a4c',t:'Black'},
+ white:{fur:'#fbf6ec',sh:'#dccfbd',st:'',be:'#ffffff',no:'#eb9a94',t:'White'},
+ siam:{fur:'#ead9bf',sh:'#cdb595',st:'',be:'#f6ead6',no:'#5a4038',t:'Siamese',pt:'#5b4034'},
+ tux:{fur:'#2b2d33',sh:'#1a1b20',st:'',be:'#fbf6ec',no:'#e08c86',t:'Tuxedo'}};
+const EYES={green:['#b7e36a','#4c9a3a','Green'],yellow:['#ffd95a','#d98a16','Yellow'],blue:['#a6e4f5','#2f8fc0','Blue'],copper:['#ffb066','#b4531c','Copper']};
+let cat={name:'Barsik',coat:'ginger',eye:'green'};
+try{Object.assign(cat,JSON.parse(localStorage.getItem('cat')||'{}'))}catch{}
+const fix=()=>{if(!COATS[cat.coat])cat.coat='ginger';if(!EYES[cat.eye])cat.eye='green';cat.name=String(cat.name||'').slice(0,18)};fix();
+const nm=()=>cat.name.trim()||'Cat';
+
+const S=[ // name, z where it starts, z to fly to, text
+ ['The pupil',Z0,-1.25,()=>'The whole universe you just saw fits in here. Keep flying: it is a loop.'],
+ [()=>nm(),-.95,HOME,()=>'Center of the universe. He always knew.','Cat'],
+ ['The roof',.25,1.1,()=>'Sun-warmed tiles. From here you can see everything worth controlling.'],
+ ['The town',1.35,2.4,()=>'A few hundred meters. A cat can find a mouse by a single squeak.'],
+ ['Mountains',3,4.15,()=>'Clouds hang at two kilometers, planes fly at ten.'],
+ ['Edge of the sky',4.75,6.05,()=>'Space starts 100 km above the roof. The ISS flies at about 400 km.'],
+ ['Earth',6.35,7.4,()=>'12,742 km across. The cat sits on top, as he should.'],
+ ['The Moon',7.9,9.05,()=>'384,400 km away. Light gets here in 1.3 seconds.'],
+ ['The Sun',9.8,11.75,()=>'150 million km. The sunny spot on your floor left it 8 minutes ago.'],
+ ['The planets',12.15,13.05,()=>'Neptune is 30 times farther from the Sun than Earth. Light needs over four hours to reach it.'],
+ ['Voyager',13.35,13.85,()=>'Voyager 1 has been flying since 1977 and is about one light-day away. Nothing human-made is farther.'],
+ ['Oort cloud',14.6,16.45,()=>'A supposed swarm of icy bodies around the Sun. Nobody has seen it directly yet.'],
+ ['The stars',16.75,17.5,()=>'Proxima Centauri is 4.2 light-years away, Sirius 8.6.'],
+ ['The Milky Way',19.4,21.05,()=>'About 100,000 light-years and hundreds of billions of stars. Its center is 26,000 light-years away.'],
+ ['The neighbors',21.6,22.75,()=>'Andromeda is 2.5 million light-years away. Its light left before our species existed.'],
+ ['Laniakea',23.6,24.85,()=>'The supercluster the Milky Way lives in: about 520 million light-years.'],
+ ['The web',25.25,26.05,()=>'Galaxies gather into threads, with voids of hundreds of millions of light-years between them.'],
+ ['The universe',26.5,Z1-.02,()=>'Everything we can see: 93 billion light-years. The oldest light is at the edge. But wait, what is that glint?']];
+
+/* ---------- helpers ---------- */
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const band=(z,a,b,d,e)=>Math.min(cl((z-a)/(b-a)),cl((e-z)/(e-d)));
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>{const A=hex(a),B=hex(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+const spr=(n,f)=>{const o=document.createElement('canvas');o.width=o.height=n;const g=o.getContext('2d');g.translate(n/2,n/2);f(g,n/2);return o};
+const gauss=r=>(r()+r()+r()+r()-2)/2*1.7;
+
+/* ---------- pre-drawn nebulae and galaxies ---------- */
+const glow=(col,n=256)=>spr(n,(g,R)=>{const q=g.createRadialGradient(0,0,0,0,0,R);q.addColorStop(0,'#fff');q.addColorStop(.09,'#fff');q.addColorStop(.16,col);q.addColorStop(.4,col+'44');q.addColorStop(1,col+'00');g.fillStyle=q;g.fillRect(-R,-R,2*R,2*R)});
+const sunG=glow('#ffc861'),starG=glow('#bfe9f0',96),redG=glow('#ff8a66',96);
+const galaxy=(n,seed,arms,wind,cnt)=>spr(n,(g,R)=>{const r=rng(seed);
+ let q=g.createRadialGradient(0,0,0,0,0,R*.95);q.addColorStop(0,'#ffe9c4');q.addColorStop(.07,'#ffd49acc');q.addColorStop(.2,'#e58a6a55');q.addColorStop(.6,'#2f8f9d26');q.addColorStop(1,'#2f8f9d00');g.fillStyle=q;g.fillRect(-R,-R,2*R,2*R);
+ g.globalCompositeOperation='lighter';
+ for(let i=0;i<cnt;i++){const d=Math.pow(r(),.75)*.93,a=(i%arms)/arms*TAU+Math.log(d+.06)*wind+gauss(r)*(.42-.12*d),x=Math.cos(a)*d*R,y=Math.sin(a)*d*R,h=r();
+  g.fillStyle=h<.05?'#ff7f73':h<.4?'#ffe3b8':h<.75?'#9be0e6':'#ffffff';g.globalAlpha=(.1+r()*.42)*(1-d*.6);const s=(r()<.03?2.6:1.1)*n/1200;g.beginPath();g.arc(x,y,s,0,TAU);g.fill()}
+ for(let i=0;i<90;i++){const d=.12+r()*.75,a=(i%arms)/arms*TAU+Math.log(d+.06)*wind+gauss(r)*.16,x=Math.cos(a)*d*R,y=Math.sin(a)*d*R,s=R*(.03+r()*.07),k=g.createRadialGradient(x,y,0,x,y,s);k.addColorStop(0,i%4?'#5cc4cf':'#ff7d6b');k.addColorStop(1,'#00000000');g.globalAlpha=.13;g.fillStyle=k;g.fillRect(x-s,y-s,2*s,2*s)}});
+const MW=galaxy(1400,7,4,2.6,26000),AND=galaxy(700,21,2,3.4,9000);
+/* cosmic web: nodes joined by threads */
+const web=(n,seed,N,col,cmb)=>spr(n,(g,R)=>{const r=rng(seed),p=[[0,0]];
+ for(let t=0;p.length<N&&t<N*40;t++){const a=r()*TAU,d=Math.sqrt(r())*.99,x=d*Math.cos(a),y=d*Math.sin(a);if(p.every(q=>Math.hypot(q[0]-x,q[1]-y)>.95/Math.sqrt(N)))p.push([x,y])}
+ if(cmb){const q=g.createRadialGradient(0,0,0,0,0,R);q.addColorStop(0,'#0d2a33');q.addColorStop(.7,'#0b1a22');q.addColorStop(.9,'#3a1712');q.addColorStop(1,'#5a2114');g.fillStyle=q;g.beginPath();g.arc(0,0,R,0,TAU);g.fill()}
+ g.globalCompositeOperation='lighter';
+ const tone=d=>cmb?(d>.8?'#ff7a4a':d>.55?'#ffb98a':d>.3?'#ffe6c4':'#a8e8ea'):col[Math.min(2,d*3|0)];
+ p.forEach(([x,y],i)=>{const near=p.map((q,j)=>[Math.hypot(q[0]-x,q[1]-y),j]).sort((a,b)=>a[0]-b[0]).slice(1,4);
+  near.forEach(([L,j])=>{const[u,v]=p[j],bx=gauss(r)*L*.25,by=gauss(r)*L*.25,m=Math.round(L*n*.42);
+   for(let k=0;k<m;k++){const t=r(),w=4*t*(1-t),sp=L*.035*(1+Math.abs(t-.5)*1.6),X=x+(u-x)*t+bx*w+gauss(r)*sp,Y=y+(v-y)*t+by*w+gauss(r)*sp,d=Math.hypot(X,Y);if(d>.985)continue;
+    g.globalAlpha=(.12+r()*.5)*(cmb?1:cl((1-d)*2.6));g.fillStyle=tone(d);const s=(r()<.06?2:1)*n/1300;g.fillRect(X*R,Y*R,s,s)}});
+  const d=Math.hypot(x,y),s=R*(.5/Math.sqrt(N))*(.6+r()*.7),k=g.createRadialGradient(x*R,y*R,0,x*R,y*R,s);k.addColorStop(0,tone(d));k.addColorStop(.25,tone(d)+'55');k.addColorStop(1,'#00000000');g.globalAlpha=cmb?.6*cl((1-d)*8):cl((1-d)*2);g.fillStyle=k;g.fillRect(x*R-s,y*R-s,2*s,2*s)});
+ if(cmb){g.globalAlpha=1;for(let i=0;i<2600;i++){const a=r()*TAU,d=1-Math.pow(r(),1.8)*.075,s=R*(.006+r()*.016);g.globalAlpha=.22;g.fillStyle=['#ff5a2e','#ffb347','#37b6b8','#ffe0a8'][r()*4|0];g.beginPath();g.arc(Math.cos(a)*d*R*.985,Math.sin(a)*d*R*.985,s,0,TAU);g.fill()}
+  g.globalCompositeOperation='destination-in';g.globalAlpha=1;g.beginPath();g.arc(0,0,R*.998,0,TAU);g.fill()}});
+const WEBL=web(1300,5,60,['#ffe0b0','#ff9d7a','#6fcbd2']),WEBA=web(1500,11,190,['#ffe9c8','#8fdde0','#5fb4c0']),WEBU=web(1500,3,620,0,true);
+/* log-scattered points: equally dense at any zoom */
+const logDots=(seed,n,a,b)=>{const r=rng(seed);return Array.from({length:n},()=>{const l=a+r()*(b-a),t=r()*TAU;return[10**l*Math.cos(t),10**l*Math.sin(t),r(),l]})};
+const STARS=logDots(1,1500,16.9,20.3),GALS=logDots(2,900,22.2,24.6),SKY=Array.from({length:240},(_,i)=>{const r=rng(i+99);return[r()*TAU,r(),r()]});
+const r4=rng(4),KUI=Array.from({length:420},()=>{const a=r4()*TAU,d=(31+r4()*18)*AU;return[Math.cos(a)*d,Math.sin(a)*d*.55]}),AST=Array.from({length:260},()=>{const a=r4()*TAU,d=(2.2+r4()*1)*AU;return[Math.cos(a)*d,Math.sin(a)*d*.55]}),OORT=Array.from({length:1100},()=>{const a=r4()*TAU,u=Math.sqrt(1-r4()**2),d=(.45+.55*r4())*1.5e16*u;return[Math.cos(a)*d,Math.sin(a)*d,r4()]});
+
+/* ---------- positions ---------- */
+const EA=2.65,SUN=[-Math.cos(EA)*AU,-Math.sin(EA)*AU*.55]; // Earth is the origin
+const PL=[['Mercury',.39,1,'#c9b8a4',3],['Venus',.72,4.2,'#f3d08d',4.5],['Mars',1.52,5.6,'#f0663f',4],['Jupiter',5.2,.7,'#e9b78a',9],['Saturn',9.6,3.9,'#f0d49a',8],['Uranus',19.2,5.5,'#8fe0e2',6.5],['Neptune',30.1,1.9,'#4f9cf0',6.5]];
+const NEAR=[['Proxima Centauri',4.24,.5,1],['Sirius',8.6,2.5,0],['Procyon',11.4,3.6,0],['Altair',16.7,5.6,0],['Vega',25,4.4,0],['Arcturus',37,1.2,1]];
+
+let W=1,H=1,D=1,cx=0,cy=0,m=1,z=HOME,ppm=1,time=0,fly=false,goal=null,blink=0,purr=0,lbl=[];
+const near=still;
+const wrap=v=>{while(v>=Z1)v-=P;while(v<Z0)v+=P;return v};
+const at=u=>c.setTransform(ppm*u,0,0,ppm*u,cx,cy);      // one drawing unit = u meters
+const px=()=>c.setTransform(D,0,0,D,0,0);
+const label=(t,x,y,a,dx=12,dy=5)=>{if(a>.02)lbl.push([t,cx+x*ppm,cy+y*ppm,a,dx*D,dy*D])};
+const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()};
+const poly=(col,...p)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()};
+const img=(s,x,y,size,sq=1,rot=0)=>{c.setTransform(1,0,0,1,cx+x*ppm,cy+y*ppm);if(rot)c.rotate(rot);c.scale(1,sq);const q=size*ppm;c.drawImage(s,-q/2,-q/2,q,q)};
+const imgP=(s,X,Y,q)=>{c.setTransform(1,0,0,1,0,0);c.drawImage(s,X-q/2,Y-q/2,q,q)};
+
+/* ---------- sky ---------- */
+const SK=[[-9,'#4dbcc8','#ffe2bd'],[3.2,'#4dbcc8','#ffe2bd'],[4.5,'#12708a','#a5e0e0'],[5.4,'#06222e','#2a8ba0'],[6.2,'#05080c','#08202a'],[7.2,'#05070b','#070b11'],[99,'#05070b','#070b11']];
+function sky(){let i=0;while(z>SK[i+1][0])i++;const a=SK[i],b=SK[i+1],t=cl((z-a[0])/(b[0]-a[0])),g=c.createLinearGradient(0,0,0,cy*1.35);
+ g.addColorStop(0,mix(a[1],b[1],t));g.addColorStop(1,mix(a[2],b[2],t));c.setTransform(1,0,0,1,0,0);c.fillStyle=g;c.fillRect(0,0,W,H);
+ const al=cl((z-5)/.9)*cl((26.6-z)/.6);if(al<=0)return;const R=Math.hypot(W,H)*.56;
+ for(const[A,u,b]of SKY){const f=((u-z*.13)%1+1)%1,d=R*(.06+f*.94);c.globalAlpha=al*Math.min(f*5,1,(1-f)*8)*(.25+b*.65);c.fillStyle=b>.85?'#ffc9a3':b>.6?'#bfeef0':'#fff';const s=(.7+b*1.3)*D;c.fillRect(W/2+Math.cos(A)*d,H/2+Math.sin(A)*d,s,s)}c.globalAlpha=1}
+
+/* ---------- Earth and everything on it ---------- */
+const G=8.4;  // ground level below the cat’s eyes, m
+const hr=rng(31),TOWN=[];
+for(const s of[-1,1])for(let x=13;x<420;){const w=8+hr()*9;TOWN.push([s*(x+w/2),w,7+hr()*9*(1-x/700),hr()]);x+=w+(hr()<.35?6+hr()*8:.4)}
+const ridge=(seed,hgt,n,wd)=>{const r=rng(seed),p=[];for(let i=0;i<=n;i++){const t=i/n*2-1;p.push([t*wd,-(i%2?hgt*(.6+.4*r()):hgt*(.28+.2*r()))*Math.pow(1-t*t,.45)])}return p};
+const R1=ridge(8,3300,26,42000),R2=ridge(15,1500,34,34000),R3=ridge(19,420,38,15000);
+function range(p,col,snow,sh){c.fillStyle=col;c.beginPath();c.moveTo(p[0][0],G+20);p.forEach(q=>c.lineTo(q[0],q[1]+G));c.lineTo(p.at(-1)[0],G+20);c.fill();
+ for(let i=1;i<p.length-1;i+=2){const[a,b]=p[i],[u,v]=p[i+1];if(sh)poly(sh,a,b+G,u,v+G,a+(u-a)*.25,v+G);
+  if(snow){const q=p[i-1],f=.3;poly('#fff8ec',a,b+G,a+(q[0]-a)*f,b+(q[1]-b)*f+G,a+(q[0]-a)*.08,b+(q[1]-b)*.2+G,a+(u-a)*.1,b+(v-b)*.42+G,a+(u-a)*f,b+(v-b)*f+G)}}}
+function cloud(x,y,s){c.fillStyle='#fffaf0';c.beginPath();for(const[a,b,r]of[[-1.3,.1,.5],[-.5,-.25,.75],[.45,-.1,.62],[1.2,.15,.42]]){c.moveTo((x+a*s)+r*s,y+b*s);c.arc(x+a*s,y+b*s,r*s,0,TAU)}c.rect(x-1.3*s,y+.1*s,2.5*s,.47*s);c.fill();c.fillStyle='#cfe9e6';c.fillRect(x-1.35*s,y+.47*s,2.6*s,.1*s)}
+function earth(){
+ const A=band(z,-9,-8,12.2,12.8);if(!A)return;c.globalAlpha=A;const rp=RE*ppm;
+ const gy=cy+G*ppm;
+ c.globalAlpha=1;
+ if(rp>3e5){c.setTransform(1,0,0,1,0,0);const g=c.createLinearGradient(0,gy,0,H);g.addColorStop(0,'#2aa3b0');g.addColorStop(1,'#0f6c86');c.fillStyle=g;c.fillRect(0,gy,W,H)}
+ else{const ey=cy+rp;
+  if(rp>D*4){c.setTransform(1,0,0,1,cx,ey);const hR=rp*1.055+10*D,g=c.createRadialGradient(0,0,rp*.985,0,0,hR);g.addColorStop(0,'#8ff0ee');g.addColorStop(.35,'#3bb6c688');g.addColorStop(1,'#3bb6c600');c.fillStyle=g;c.beginPath();c.arc(0,0,hR,0,TAU);c.fill();
+   dot(0,0,rp,'#147f98');c.save();c.clip();
+   c.globalAlpha=cl((z-5.4)/.7);c.save();c.scale(rp/1000,rp/1000);c.fillStyle='#e9c987';c.fill(LAND);c.restore();c.globalAlpha=1;
+   const s=c.createRadialGradient(-rp*.45,-rp*.5,rp*.5,-rp*.3,-rp*.35,rp*1.5);s.addColorStop(0,'#03151d00');s.addColorStop(.55,'#03151d55');s.addColorStop(1,'#03151ddd');c.fillStyle=s;c.fillRect(-rp,-rp,2*rp,2*rp);c.restore()}
+  if(rp<8*D){c.globalAlpha=A;imgP(starG,cx,cy,30*D);c.setTransform(1,0,0,1,0,0);dot(cx,cy,Math.max(3.2*D,0),'#5fd0dc')}c.globalAlpha=1}
+ // mountains: look lower from afar, honest scale up close
+ const far=h=>at(Math.min(1,.2*10**z/h)),off=h=>c.translate(0,G/Math.min(1,.2*10**z/h)-G);
+ const a1=band(z,.2,.5,5.1,5.7);if(a1>0){c.globalAlpha=a1;far(3300);off(3300);range(R1,'#79b9bd',true,'#5fa3aa');far(1500*1.35);off(1500*1.35);range(R2,'#3f8a87',false,'#2f7775')}
+ const a3=band(z,.2,.5,4.6,5.2);if(a3>0){c.globalAlpha=a3;far(420*2.2);off(420*2.2);range(R3,'#4f9a5f',false,'#3f8650')}
+ c.globalAlpha=1;
+ // shore
+ const a4=cl((4.6-z)/.6);if(a4>0){at(1);c.globalAlpha=a4;c.fillStyle='#f3d9a4';c.fillRect(-15000,G,30000,46);c.fillStyle='#6fae5c';c.fillRect(-15000,G,30000,34);c.fillStyle='#5b9a4e';c.fillRect(-15000,G+16,30000,18);
+  c.strokeStyle='#d8f4ee';c.lineWidth=.9;for(let i=0;i<46;i++){const r=rng(i+500),x=(r()*2-1)*700,y=G+56+r()*r()*420;c.globalAlpha=a4*.55;c.beginPath();c.moveTo(x,y);c.lineTo(x+14+r()*34,y);c.stroke()}
+  c.globalAlpha=a4;for(const[x,y,s]of[[-120,95,1],[150,140,1.5],[60,230,2.1]]){const b=x+Math.sin(time*.2+x)*6;poly('#fff8ec',b,y+G-15*s,b+9*s,y+G-2*s,b,y+G-2*s);poly('#ff6a3d',b-1*s,y+G-13*s,b-1*s,y+G-2*s,b-7*s,y+G-2*s);poly('#0b3a47',b-8*s,y+G-1.2*s,b+10*s,y+G-1.2*s,b+7*s,y+G+1.6*s,b-6*s,y+G+1.6*s)}}
+ // town
+ const a5=band(z,.35,1,3.5,4.1);if(a5>0){at(1);c.globalAlpha=a5;
+  for(const[x,w,h,q]of TOWN){const wl=['#ffd9a0','#ffb98c','#fff0d6','#f79a78'][q*4|0],y=G-h;c.fillStyle=wl;c.fillRect(x-w/2,y,w,h);c.fillStyle='#8c3f2e2e';c.fillRect(x+w*.22,y,w*.28,h);poly('#d2572f',x-w/2-.6,y,x-w/2+1.6,y-2.2,x+w/2-1.6,y-2.2,x+w/2+.6,y);
+   if(z<3){c.fillStyle='#1f6d75';const n=Math.max(2,w/3.4|0);for(let i=0;i<n;i++)for(let j=0;j<(h/3.2|0);j++)c.fillRect(x-w/2+(i+.5)*w/n-.5,y+1+j*3.1,1,1.6)}}
+  for(let i=0;i<60;i++){const r=rng(i+80),x=(r()<.5?-1:1)*(16+r()*430),h=7+r()*7;c.fillStyle=i%2?'#1f6b52':'#2b7f5a';c.beginPath();c.ellipse(x,G-h/2+1,1.3,h/2+.6,0,0,TAU);c.fill()}
+  c.fillStyle='#ffe8c4';c.fillRect(67,G-34,8,34);c.fillStyle='#d9a577';c.fillRect(72,G-34,3,34);poly('#d2572f',65.8,G-34,71,G-46,76.2,G-34);c.fillStyle='#1f5d66';c.fillRect(69.6,G-31,2.8,5)}
+ const a6=band(z,2,2.7,4.7,5.2);if(a6>0){at(1);c.globalAlpha=a6;const d=(time*18)%9000;cloud(-3300+d*.4,-1900,520);cloud(2600+d*.25,-2500,680);cloud(-900+d*.2,-2900,300);cloud(5600,-1500,420)}
+ const a7=band(z,3.4,3.9,4.7,5.1);if(a7>0){const X=cx+(2600-(time*90)%9000+3000)*ppm,Y=cy-10000*ppm;c.setTransform(D,0,0,D,X,Y);c.globalAlpha=a7;const g=c.createLinearGradient(0,0,170,0);g.addColorStop(0,'#fff');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(12,-1,170,2.4);poly('#fff',-13,0,-8,-3,12,-2,17,-9,20,-9,18,2,-8,3);poly('#cfe0e0',-2,0,8,10,12,10,7,0);lbl.push(['Plane, 10 km',X,Y,a7,-20*D,-16*D])}
+ // house
+ const a8=cl((2.9-z)/.6);if(a8>0){at(1);c.globalAlpha=a8;const T=.33;
+  c.fillStyle='#ffdca8';c.fillRect(-5.6,3.2,11.2,G-3.2);c.fillStyle='#e9a878';c.fillRect(2.4,3.2,3.2,G-3.2);c.fillStyle='#7a392a44';c.fillRect(-5.6,3.2,11.2,.45);
+  for(const x of[-3.9,-1,1.9]){c.fillStyle='#fff6e2';c.fillRect(x-.12,4.6,1.44,1.94);c.fillStyle='#15525c';c.fillRect(x,4.7,1.2,1.7);c.fillStyle='#2c8791';c.fillRect(x,4.7,.56,.8);c.fillStyle='#2f9c93';c.fillRect(x-.78,4.6,.62,1.94);c.fillRect(x+1.36,4.6,.62,1.94)}
+  poly('#d9592e',-5,T,5,T,6.3,3.3,-6.3,3.3);c.save();c.clip();
+  for(let j=0;j<11;j++){const y=T+j*.28;c.fillStyle=j%2?'#c94d25':'#e36a3a';for(let i=-24;i<24;i++){const x=i*.28+(j%2?.14:0);c.beginPath();c.arc(x,y+.12,.145,0,Math.PI);c.fill()}}
+  poly('#7c2a1433',1,T,5.2,T,6.5,3.4,3,3.4);c.restore();
+  c.fillStyle='#f0814f';for(let i=0;i<34;i++){c.beginPath();c.roundRect(-5+i*.295,T-.03,.285,.13,.05);c.fill()}
+  c.fillStyle='#ffe2b8';c.fillRect(2.5,-.75,.8,1.4);c.fillStyle='#d79b6d';c.fillRect(3.02,-.75,.28,1.4);c.fillStyle='#b5482a';c.fillRect(2.4,-.86,1,.16)}
+ c.globalAlpha=1;
+ label('ISS, 400 km',2.4e5,-4e5,band(z,5.4,5.65,6.3,6.6));if(band(z,5.4,5.65,6.3,6.6)>0){c.setTransform(D,0,0,D,cx+2.4e5*ppm,cy-4e5*ppm);c.globalAlpha=band(z,5.4,5.65,6.3,6.6);c.fillStyle='#fff';c.fillRect(-6,-1,12,2);c.fillStyle='#ffc861';c.fillRect(-9,-5,3,10);c.fillRect(6,-5,3,10);c.globalAlpha=1}
+}
+
+/* ---------- the cat: unit = 1 dm, its left eye is exactly the origin ---------- */
+function drawCat(zz){
+ const k=m/10**zz*.1;if(k*4<1.5*D)return;
+ const K=COATS[cat.coat],E=EYES[cat.eye],ln='#2a1510';
+ c.save();c.setTransform(k,0,0,k,cx,cy);c.lineCap=c.lineJoin='round';
+ const X=.33,sway=Math.sin(time*1.1)*.16;
+ if(k*.1*3<m*6){ // skip the body when we look right into the eye
+  // tail
+  const tail=(w,col)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(X+.75,2.95);c.bezierCurveTo(X+1.9,3.15,X+2.05,2.2,X+1.65+sway,1.55);c.stroke()};
+  tail(.36,K.pt||K.sh);tail(.28,K.pt||K.fur);
+  if(K.st){c.save();c.setLineDash([.1,.26]);c.lineCap='butt';tail(.3,K.st);c.restore()}
+  if(cat.coat==='tux'){dot(X+1.65+sway,1.52,.17,K.be)}
+  // body
+  const body=()=>{c.beginPath();c.moveTo(X-.5,.5);c.bezierCurveTo(X-.72,1.2,X-1.12,1.9,X-1.02,2.75);c.bezierCurveTo(X-1,3.25,X-.7,3.3,X-.3,3.28);c.lineTo(X+.3,3.28);c.bezierCurveTo(X+.7,3.3,X+1,3.25,X+1.02,2.75);c.bezierCurveTo(X+1.12,1.9,X+.72,1.2,X+.5,.5);c.closePath()};
+  body();c.fillStyle=K.fur;c.fill();c.save();c.clip();
+  c.fillStyle=K.sh;c.beginPath();c.ellipse(X+1.05,2.2,.5,1.6,.12,0,TAU);c.fill();
+  if(K.st){c.strokeStyle=K.st;c.lineWidth=.12;for(let i=0;i<5;i++)for(const s of[-1,1]){const y=1.15+i*.42;c.beginPath();c.moveTo(X+s*1.25,y-.05);c.quadraticCurveTo(X+s*.85,y+.14,X+s*(.62+(i%2)*.1),y+.02);c.stroke()}}
+  c.fillStyle=K.be;c.beginPath();c.ellipse(X,1.35,.46,.85,0,0,TAU);c.fill();
+  c.fillStyle=K.sh+'66';c.beginPath();c.ellipse(X,.62,.62,.24,0,0,TAU);c.fill();c.restore();
+  // paws
+  for(const s of[-1,1]){c.fillStyle=K.pt&&0||K.fur;c.beginPath();c.moveTo(X+s*.42,1.75);c.bezierCurveTo(X+s*.52,2.4,X+s*.46,2.8,X+s*.46,3.15);c.lineTo(X+s*.06,3.15);c.bezierCurveTo(X+s*.05,2.6,X+s*.06,2.2,X+s*.1,1.85);c.fill();
+   c.strokeStyle=K.sh;c.lineWidth=.035;c.beginPath();c.moveTo(X+s*.05,2.05);c.lineTo(X+s*.05,3.1);c.stroke();
+   if(K.st){c.strokeStyle=K.st;c.lineWidth=.07;for(const y of[2.25,2.5,2.75]){c.beginPath();c.moveTo(X+s*.44,y);c.lineTo(X+s*.26,y+.04);c.stroke()}}
+   c.fillStyle=K.pt||K.be;c.beginPath();c.ellipse(X+s*.27,3.16,.27,.16,0,0,TAU);c.fill();c.strokeStyle=ln+'77';c.lineWidth=.025;for(const d of[-.08,.08]){c.beginPath();c.moveTo(X+s*.27+d,3.14);c.lineTo(X+s*.27+d,3.27);c.stroke()}}
+  // ears
+  const tw=Math.max(0,Math.sin(time*.9)-.97)*3;
+  for(const s of[-1,1]){const t=s>0?tw:0;c.fillStyle=K.pt||(s>0?K.sh:K.fur);c.beginPath();c.moveTo(X+s*.74,-.02);c.quadraticCurveTo(X+s*(.86+t*.2),-.6,X+s*(.72+t),-.92);c.quadraticCurveTo(X+s*.36,-.74,X+s*.16,-.42);c.fill();
+   c.fillStyle='#f0a08d';c.beginPath();c.moveTo(X+s*.66,-.22);c.quadraticCurveTo(X+s*(.74+t*.2),-.5,X+s*(.67+t),-.74);c.quadraticCurveTo(X+s*.44,-.62,X+s*.32,-.42);c.fill()}
+ }
+ // head
+ c.fillStyle=K.fur;c.beginPath();c.ellipse(X,.1,.86,.68,0,0,TAU);c.fill();c.save();c.clip();
+ c.fillStyle=K.sh;c.beginPath();c.ellipse(X+.98,.35,.4,.8,.2,0,TAU);c.fill();
+ if(K.pt){c.globalAlpha=.85;c.fillStyle=K.pt;c.beginPath();c.ellipse(X,.24,.46,.42,0,0,TAU);c.fill();c.globalAlpha=1}
+ if(K.st){c.strokeStyle=K.st;c.lineWidth=.075;for(const[x,y]of[[-.2,-.3],[0,-.24],[.2,-.3]]){c.beginPath();c.moveTo(X+x,-.62);c.lineTo(X+x*.7,y);c.stroke()}
+  for(const s of[-1,1])for(const y of[.1,.28]){c.beginPath();c.moveTo(X+s*.9,y);c.lineTo(X+s*.68,y+.05);c.stroke()}}
+ if(!K.pt){c.fillStyle=K.be;c.beginPath();c.ellipse(X-.14,.46,.24,.18,0,0,TAU);c.ellipse(X+.14,.46,.24,.18,0,0,TAU);c.ellipse(X,.64,.2,.12,0,0,TAU);c.fill();if(cat.coat==='tux')poly(K.be,X-.1,.4,X,-.35,X+.1,.4)}c.restore();
+ c.fillStyle=K.no;c.beginPath();c.moveTo(X-.085,.305);c.quadraticCurveTo(X,.27,X+.085,.305);c.quadraticCurveTo(X+.05,.4,X,.415);c.quadraticCurveTo(X-.05,.4,X-.085,.305);c.fill();
+ c.strokeStyle=K.pt||cat.coat==='black'?'#11090a':ln;c.lineWidth=.025;c.beginPath();c.moveTo(X,.41);c.lineTo(X,.48);c.moveTo(X-.15,.5);c.quadraticCurveTo(X-.07,.58,X,.48);c.quadraticCurveTo(X+.07,.58,X+.15,.5);c.stroke();
+ c.strokeStyle='#fffaf0';c.lineWidth=.014;for(const s of[-1,1])for(const[a,b]of[[.36,.28],[.44,.46],[.52,.64]]){c.beginPath();c.moveTo(X+s*.26,a);c.quadraticCurveTo(X+s*.7,a-.03,X+s*1.12,b);c.stroke()}
+ // eyes: a universe in each
+ for(const e of[0,2*X]){const R=.215;c.save();dot(e,0,R+.028,cat.coat==='black'||cat.coat==='tux'?'#0b0c0f':ln);c.beginPath();c.arc(e,0,R,0,TAU);c.clip();
+  const g=c.createRadialGradient(e,.05,PUP*.8,e,0,R);g.addColorStop(0,E[0]);g.addColorStop(1,E[1]);c.fillStyle=g;c.fillRect(e-R,-R,2*R,2*R);
+  c.strokeStyle=E[1];c.globalAlpha=.35;c.lineWidth=.006;for(let i=0;i<40;i++){const a=i/40*TAU;c.beginPath();c.moveTo(e+Math.cos(a)*PUP,Math.sin(a)*PUP);c.lineTo(e+Math.cos(a+.03)*R*.93,Math.sin(a+.03)*R*.93);c.stroke()}c.globalAlpha=1;
+  dot(e,0,PUP,'#05070b');const q=PUP*2*FILL;c.drawImage(WEBU,e-q/2,-q/2,q,q);
+  c.globalAlpha=.94;c.fillStyle='#fff';c.beginPath();c.ellipse(e+.088,-.098,.043,.034,.7,0,TAU);c.fill();c.globalAlpha=.5;dot(e-.1,.1,.016,'#fff');c.globalAlpha=1;
+  if(blink>0){c.fillStyle=K.pt||K.fur;c.fillRect(e-.3,-.3,.6,.52*blink);c.strokeStyle=ln;c.lineWidth=.03;c.beginPath();c.moveTo(e-.3,-.3+.52*blink);c.quadraticCurveTo(e,-.3+.6*blink,e+.3,-.3+.52*blink);c.stroke()}c.restore()}
+ c.restore()}
+
+/* ---------- space ---------- */
+function ring(x,y,r,sq,col,a){const R=r*ppm;if(R<2||R>W*40||a<=0)return;c.setTransform(1,0,0,1,cx+x*ppm,cy+y*ppm);c.globalAlpha=a;c.strokeStyle=col;c.lineWidth=1.2*D;c.beginPath();c.ellipse(0,0,R,R*sq,0,0,TAU);c.stroke();c.globalAlpha=1}
+function pts(P,ox,oy,s,col,a){if(a<=0)return;c.setTransform(1,0,0,1,0,0);c.fillStyle=col;c.globalAlpha=a;for(const p of P){const x=cx+(p[0]+ox)*ppm,y=cy+(p[1]+oy)*ppm;if(x>0&&y>0&&x<W&&y<H)c.fillRect(x,y,s*D,s*D)}c.globalAlpha=1}
+function space(){
+ let a=band(z,26-.9,25.6,26.35,26.75);if(a>0){c.globalAlpha=a;img(WEBA,0,0,2.6e26)}
+ a=band(z,23.7,24.3,25.2,25.7);if(a>0){c.globalAlpha=a;img(WEBL,0,0,9e24);label('Virgo Cluster',4.6e23,-2.4e23,band(z,23.7,24,24.6,24.9))}
+ a=band(z,22.6,23.1,24.2,24.7);if(a>0){for(const[x,y,q,l]of GALS){const X=cx+x*ppm,Y=cy+y*ppm;if(X<0||Y<0||X>W||Y>H)continue;const s=(3+q*9)*D*cl((l-z+1.4)*1.2);if(s<1)continue;c.globalAlpha=a*.8;c.setTransform(1,0,0,1,X,Y);c.rotate(q*9);c.scale(1,.3+q*.6);c.drawImage(q>.5?starG:redG,-s,-s,2*s,2*s)}}
+ a=band(z,21.2,21.8,23.5,24);if(a>0){c.globalAlpha=a;img(AND,1.9e22,-1.5e22,1.3e22,.38,-.6);img(AND,1.3e22,-2.25e22+3e21,5e21,.6,.5);label('Andromeda',1.9e22,-1.5e22,band(z,22.1,22.4,23.2,23.5),14,34);
+  for(const[x,y]of[[-9e21,6e21],[6e21,1.1e22],[-1.6e22,-7e21],[-1.2e22,1.6e22],[1.5e22,5e21]]){c.globalAlpha=a*.8;imgP(redG,cx+x*ppm,cy+y*ppm,18*D)}}
+ a=band(z,19.6,20.5,23.4,24);if(a>0){c.globalAlpha=a;const mx=-2e20,my=-1e20;img(MW,mx,my,1.05e21,.62,.15);if(z<22.4){img(redG,8.5e20,1.25e21,2e20,.7);img(redG,1.1e21,1.6e21,1.3e20,.8)}
+  label('Galactic center',mx,my,band(z,20.5,20.7,21.3,21.5),14,-14);label('Magellanic Clouds',8.5e20,1.25e21,band(z,21.35,21.5,21.9,22.1),14,4)}
+ a=band(z,16.4,17,20.1,20.8);if(a>0){c.setTransform(1,0,0,1,0,0);for(const[x,y,q,l]of STARS){const X=cx+x*ppm,Y=cy+y*ppm;if(X<0||Y<0||X>W||Y>H)continue;const v=cl((l-z+1.75)*1.3);if(!v)continue;c.globalAlpha=a*v*(.35+q*.65);const s=(1+q*q*2)*D;c.fillStyle=q>.8?'#ffb48c':q>.45?'#fff':'#aeeaf0';c.fillRect(X,Y,s,s)}}
+ a=band(z,16.1,16.5,18,18.6);if(a>0)NEAR.forEach(([n,d,t,r])=>{const x=Math.cos(t)*d*LY,y=-Math.sin(t)*d*LY;c.globalAlpha=a;imgP(r?redG:starG,cx+x*ppm,cy+y*ppm,(n=='Sirius'?46:32)*D);const v=cl((Math.log10(d*LY)-z+1.35)*4);label(n,x,y,a*v,13,5)});
+ a=band(z,14.9,15.7,17,17.4);if(a>0){c.setTransform(1,0,0,1,0,0);for(const[x,y,q]of OORT){const X=cx+x*ppm,Y=cy+y*ppm;if(X<0||Y<0||X>W||Y>H)continue;c.globalAlpha=a*(.25+q*.5);c.fillStyle=q>.5?'#c6f2f3':'#7cc3cc';const s=(.9+q)*D;c.fillRect(X,Y,s,s)}}
+ // the Solar System
+ a=cl((z-9.3)/.8)*cl((19.6-z)/1);if(a>0){const[sx,sy]=SUN,o=band(z,9.5,10.6,13.9,14.4);
+  PL.forEach(([n,d,,col])=>ring(sx,sy,d*AU,.55,col,o*.4*cl((d*AU*ppm/m)*14)));ring(sx,sy,AU,.55,'#5fd0dc',o*.7*cl((AU*ppm/m)*14));
+  pts(AST,sx,sy,1.3,'#d9c4a3',band(z,11.3,11.7,12.7,13)*.7);pts(KUI,sx,sy,1.4,'#a5dfe4',band(z,12.3,12.7,14,14.3)*.7);
+  c.globalAlpha=a;const sr=Math.max(6.96e8*ppm*5,z>14?24*D:34*D);imgP(sunG,cx+sx*ppm,cy+sy*ppm,Math.min(sr*2.4,m));
+  label('The Sun',sx,sy,band(z,11.1,11.4,14.6,15)*(z<12.3||z>13.7?1:0),16,-14);
+  if(o>0)PL.forEach(([n,d,t,col,r])=>{const th=t-time*.02/Math.pow(d,1.1),x=sx+Math.cos(th)*d*AU,y=sy+Math.sin(th)*d*AU*.55,v=o*cl((d*AU*ppm/m)*22-.4);if(v<=0)return;c.globalAlpha=v;const X=cx+x*ppm,Y=cy+y*ppm;c.setTransform(1,0,0,1,0,0);
+   if(n=='Saturn'){c.strokeStyle='#d6b277';c.lineWidth=2.2*D;c.beginPath();c.ellipse(X,Y,r*1.9*D,r*.6*D,-.3,0,TAU);c.stroke()}dot(X,Y,r*D,col);c.fillStyle='#05070b66';c.beginPath();c.arc(X,Y,r*D,-.6,2.2);c.fill();
+   label(n,x,y,v*cl((d*AU*ppm/m)*9-.8),r+7,5)});
+  const v=band(z,13,13.3,14.7,15);if(v>0){const x=1.55e13,y=-2.05e13;c.globalAlpha=v;c.setTransform(1,0,0,1,0,0);c.strokeStyle='#ff6a3d';c.lineWidth=1.2*D;c.setLineDash([4*D,5*D]);c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+x*ppm,cy+y*ppm);c.stroke();c.setLineDash([]);dot(cx+x*ppm,cy+y*ppm,3.6*D,'#ff6a3d');label('Voyager 1',x,y,v,10,5)}}
+ // the Moon
+ a=band(z,7.8,8.3,10.3,10.9);if(a>0){const ey=RE;ring(0,ey,3.844e8,.55,'#e8ddc9',a*.55);const x=Math.cos(-.75)*3.844e8,y=ey+Math.sin(-.75)*3.844e8*.55,R=Math.max(1.737e6*ppm,5*D);c.setTransform(1,0,0,1,0,0);c.globalAlpha=a;const X=cx+x*ppm,Y=cy+y*ppm;dot(X,Y,R,'#f0e6d3');c.fillStyle='#b8ab97';c.beginPath();c.arc(X,Y,R,-.6,2.3);c.fill();label('The Moon',x,y,a,R/D+8,5)}
+ c.globalAlpha=1}
+
+/* ---------- frame ---------- */
+const nf=(v,s)=>v.toLocaleString('en-US',{maximumSignificantDigits:v<100?2:3})+' '+s;
+const human=v=>v<1?nf(v*100,'cm'):v<1e3?nf(v,'m'):v<1e9?nf(v/1e3,'km'):v<1e12?nf(v/1e9,'million km'):v<3e15?nf(v/1e12,'billion km'):v<1e3*LY?nf(v/LY,'light-years'):v<1e6*LY?nf(v/LY/1e3,'thousand light-years'):v<1e9*LY?nf(v/LY/1e6,'million light-years'):nf(v/LY/1e9,'billion light-years');
+let last='',lastV='';
+function hud(){let i=S.length-1;while(i>0&&z<S[i][1])i--;const s=S[i],t=typeof s[0]=='function'?s[0]():s[0],key=i+t;
+ if(key!==last){last=key;$('ttl').textContent=t;$('txt').textContent=s[3]();const kids=$('stops').children;for(let j=0;j<kids.length;j++)kids[j].setAttribute('aria-current',j===i);const b=kids[i],q=$('stops');q.scrollTo({left:b.offsetLeft-q.offsetLeft-q.clientWidth/2+b.offsetWidth/2,behavior:still?'auto':'smooth'})}
+ const v=human(10**z)+' in view';if(v!==lastV){lastV=v;$('view').textContent=v}
+ $('cap').classList.toggle('night',z>4.55);$('cap').classList.toggle('card',z<-.7);$('cap').classList.toggle('deep',z>25.2);if(document.activeElement!==$('zoom')||fly||goal!==null)$('zoom').value=(z-Z0)/P*1000}
+function draw(){
+ ppm=m/10**z;lbl=[];c.globalAlpha=1;sky();
+ if(z>7.5)space();earth();if(z<4)drawCat(z);if(z>26.45)drawCat(z-P);else if(z>25.9){c.globalAlpha=cl((z-25.9)/.5);img(WEBU,0,0,UNI);c.globalAlpha=1}
+ // where the cat is
+ px();c.textBaseline='alphabetic';
+ const w=cl((z-1.75)/.3)*cl((26.85-z)/.15),night=z>4.55,ink=night?'#fff3df':'#0b2a33',halo=night?'#05070bcc':'#ffffffb0';
+ c.setTransform(1,0,0,1,0,0);c.lineJoin='round';c.textAlign='left';c.font=`600 ${14*D}px "Golos Text",sans-serif`;
+ for(const[t,x,y,a,dx,dy]of lbl){const tw=c.measureText(t).width;let X=x+dx;if(X+tw>W-8*D)X=x-dx-tw;if(x<0||x>W||y<0||y>H)continue;c.globalAlpha=a;c.strokeStyle=halo;c.lineWidth=4*D;c.strokeText(t,X,y+dy);c.fillStyle=ink;c.fillText(t,X,y+dy)}
+ if(w>0){c.globalAlpha=w;c.textAlign='center';c.font=`600 ${15*D}px "Golos Text",sans-serif`;const t=nm()+' is here',tw=c.measureText(t).width+24*D,y=cy+30*D+Math.sin(time*2.4)*3*D;
+  c.fillStyle='#ff6a3d';c.beginPath();c.moveTo(cx,y-20*D);c.lineTo(cx+8*D,y-7*D);c.lineTo(cx-8*D,y-7*D);c.fill();c.beginPath();c.roundRect(cx-tw/2,y-8*D,tw,30*D,9*D);c.fill();c.fillStyle='#1c0a03';c.fillText(t,cx,y+12*D)}
+ if(purr>0){c.globalAlpha=cl(purr*1.5);c.textAlign='left';c.font=`400 ${28*D}px "Dela Gothic One",sans-serif`;c.fillStyle='#0b2a33';c.fillText('purrr',cx+m*.19,cy-m*.09-(1.6-purr)*24*D)}
+ c.globalAlpha=1;hud()}
+let prev=0,nextBlink=3,bt=9;
+function tick(t){const dt=Math.min(.05,(t-prev)/1e3||0);prev=t;if(!still)time+=dt;
+ if(goal!==null){const d=goal-z;z+=d*Math.min(1,dt*2.2)+Math.sign(d)*Math.min(Math.abs(d),dt*.12);if(Math.abs(goal-z)<.004){z=goal;goal=null}}
+ else if(fly)z+=dt*.42;
+ if(goal===null)z=wrap(z);
+ const zz=wrap(z);if(!still&&zz>-.9&&zz<.9&&(nextBlink-=dt)<0){nextBlink=3+Math.random()*4;bt=0}
+ bt+=dt;blink=bt<.36?Math.sin(bt/.36*Math.PI):0;purr=Math.max(0,purr-dt);
+ const keep=z;z=zz;draw();z=keep;requestAnimationFrame(tick)}
+function size(){const r=$('stage').getBoundingClientRect();D=Math.min(2,devicePixelRatio||1);W=cv.width=Math.max(1,r.width*D|0);H=cv.height=Math.max(1,r.height*D|0);m=Math.min(W,H);cx=W/2;cy=H*(r.width<700?.56:.5);if(r.width<700)m=Math.min(W,H*.8);
+ const p=$('pop'),open=!p.hidden&&r.width<700;$('cap').style.visibility=open?'hidden':'';if(open){const f=H-(p.offsetHeight+16)*D;m=Math.min(W,f*1.02);cy=f*.47}}
+const ro=new ResizeObserver(size);ro.observe($('stage'));size();
+
+/* ---------- controls ---------- */
+const setFly=v=>{fly=v;if(v)goal=null;$('fly').textContent=v?'Pause':z===HOME?'Take off':'Keep going'};
+const nudge=d=>{if(goal!==null){goal=null}setFly(false);z=wrap(z+d)};
+$('fly').onclick=()=>{z=wrap(z);setFly(!fly)};
+$('zoom').oninput=e=>{setFly(false);goal=null;z=Z0+e.target.value/1000*(P-.001)};
+$('stops').innerHTML=S.map((s,i)=>`<button data-i="${i}">${s[4]||s[0]}</button>`).join('');
+$('stops').onclick=e=>{const b=e.target.closest('button');if(!b)return;setFly(false);z=wrap(z);if(still)z=S[b.dataset.i][2];else goal=S[b.dataset.i][2]};
+cv.addEventListener('wheel',e=>{e.preventDefault();nudge(cl(e.deltaY*(e.deltaMode?20:1),-160,160)*.0011)},{passive:false});
+const pt=new Map();let moved=0,pinch=0;
+const gap=()=>{const[a,b]=[...pt.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size==1)moved=0;if(pt.size==2)pinch=gap()};
+cv.onpointermove=e=>{const p=pt.get(e.pointerId);if(!p)return;const dy=e.clientY-p[1];moved+=Math.abs(dy)+Math.abs(e.clientX-p[0]);pt.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pt.size==2){const g=gap();if(g>0&&pinch>0)nudge(Math.log10(pinch/g)*1.6);pinch=g}else if(pt.size==1&&moved>6)nudge(-dy*.006)};
+cv.onpointerup=cv.onpointercancel=e=>{pt.delete(e.pointerId);if(moved<6&&e.type=='pointerup'&&z>-1&&z<.7){bt=0;purr=1.6}};
+addEventListener('keydown',e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key=='ArrowUp'||e.key=='+'||e.key=='=')nudge(-.12);else if(e.key=='ArrowDown'||e.key=='-')nudge(.12);else if(e.key=='Escape')pop(false)});
+const pop=v=>{$('pop').hidden=!v;$('cfg').setAttribute('aria-expanded',v);size();if(v){setFly(false);goal=null;z=wrap(z);if(still)z=HOME;else goal=HOME}};
+$('cfg').onclick=()=>pop($('pop').hidden);$('ok').onclick=()=>pop(false);
+const save=()=>{last='';try{localStorage.setItem('cat',JSON.stringify(cat))}catch{}};
+function sw(){$('coats').innerHTML=Object.entries(COATS).map(([k,v])=>`<button data-k="${k}" aria-label="${v.t}" title="${v.t}" aria-pressed="${cat.coat==k}" style="background:linear-gradient(135deg,${v.fur} 50%,${v.pt||v.st||v.be} 50%)"></button>`).join('');
+ $('eyes').innerHTML=Object.entries(EYES).map(([k,v])=>`<button data-k="${k}" aria-label="${v[2]}" title="${v[2]}" aria-pressed="${cat.eye==k}" style="background:radial-gradient(#05070b 32%,${v[0]} 34%,${v[1]})"></button>`).join('')}
+$('coats').onclick=e=>{const b=e.target.closest('button');if(b){cat.coat=b.dataset.k;save();sw()}};
+$('eyes').onclick=e=>{const b=e.target.closest('button');if(b){cat.eye=b.dataset.k;save();sw()}};
+$('nm').oninput=e=>{cat.name=e.target.value;save()};
+const start=d=>{if(d&&d.cat){Object.assign(cat,d.cat);fix();if(isFinite(d.z))z=wrap(d.z)}$('nm').value=cat.name;sw();requestAnimationFrame(tick)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({cat,z:wrap(z)}));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body></html>
